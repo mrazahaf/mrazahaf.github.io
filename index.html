@@ -35,10 +35,6 @@
     .bouton.wallet { background:#000; }
     .bouton.gwallet { background:#1f1f1f; }
     .petit { color:var(--gris); font-size:13px; line-height:1.45; }
-    .roue-zone { position:relative; width:260px; height:260px; margin:14px auto 6px; }
-    .roue { width:100%; height:100%; border-radius:50%; transition:transform 4.5s cubic-bezier(.17,.67,.21,1); border:6px solid var(--noir); box-shadow:0 10px 30px rgba(43,19,64,.25); }
-    .fleche { position:absolute; top:-10px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:14px solid transparent; border-right:14px solid transparent; border-top:26px solid var(--noir); z-index:2; }
-    .lib { position:absolute; left:50%; top:50%; width:110px; margin-left:0; transform-origin:0 0; font-size:12px; font-weight:700; color:#111; }
     .gain { font-size:22px; font-weight:800; color:var(--or); text-align:center; margin-top:8px; }
     .erreur { text-align:center; padding:60px 20px; color:var(--gris); }
     footer { text-align:center; margin-top:24px; }
@@ -88,7 +84,7 @@
   }
 
   let derniere = null, mesRdv = [];
-  function signature(c) { return c ? [c.tampons, c.cagnotte, c.visites, c.roue_gain].join('|') : ''; }
+  function signature(c) { return c ? [c.tampons, c.points, c.visites].join('|') : ''; }
   function chargerRdv() {
     return rpc('mes_rdv', { p_jeton: jeton }).then((l) => { mesRdv = Array.isArray(l) ? l : []; }).catch(() => { mesRdv = []; });
   }
@@ -100,7 +96,7 @@
         if (!c) return;
         const avant = derniere;
         if (signature(c) !== signature(avant)) {
-          if (avant && c.tampons > avant.tampons) bandeau = '<div class="bandeau">🎉 Nouveau tampon ajouté !</div>';
+          if (avant && (c.tampons > avant.tampons || c.points > avant.points)) bandeau = '<div class="bandeau">🎉 ' + (c.points > avant.points ? '+' + (c.points - avant.points) + ' points ajoutés !' : 'Nouveau tampon ajouté !') + '</div>';
           afficher(c, !!avant);
         }
       }).catch(() => {});
@@ -159,28 +155,46 @@
   function afficher(c, anime) {
     derniere = c;
     if (!c) { app.innerHTML = '<p class="erreur">Cette carte n’existe pas ou a été supprimée.</p>'; return; }
-    const paliers = (c.paliers || []).slice().sort((a, b) => a.tampons - b.tampons);
-    const prochain = paliers.find((p) => p.tampons > c.tampons);
-    const max = Math.max(10, ...(paliers.map((p) => p.tampons)));
-    let corps = '';
-    if (c.mode === 'cagnotte') {
-      corps = '<div class="info">Ta cagnotte</div><div class="gros">' + euros(c.cagnotte) + '</div>' +
-        '<div class="info">' + esc(c.cagnotte_pct) + ' % de chaque prestation te sont crédités.</div>';
-    } else {
+    // Statut selon le nombre de visites
+    const v = c.visites || 0;
+    const statut = v >= 9 ? ['Privilège', '#E0A82E', 'Priorité sur les créneaux et invitations aux nouveautés'] :
+      v >= 4 ? ['Habitué', '#7C3AED', 'Un petit plus offert à chaque visite'] : ['Nouveau', '#0E9F6E', 'Bienvenue ! Chaque euro dépensé te rapporte des points'];
+    const suivant = v >= 9 ? '' : v >= 4 ? ' · Privilège dans ' + (9 - v) + ' visite(s)' : ' · Habitué dans ' + (4 - v) + ' visite(s)';
+    let corps = '<div style="display:inline-block;background:' + statut[1] + ';color:#fff;border-radius:12px;padding:4px 10px;font-weight:800;font-size:12px;margin-bottom:10px">' + statut[0] + '</div>';
+    let recompenses = '';
+    if (c.mode === 'tampons') {
+      const paliers = (c.paliers || []).slice().sort((a, b) => a.tampons - b.tampons);
+      const prochain = paliers.find((p) => p.tampons > c.tampons);
+      const max = Math.max(10, ...(paliers.map((p) => p.tampons)));
       const n = Math.min(c.tampons, max);
       let t = '';
       for (let i = 0; i < max; i++) t += '<div class="t ' + (i < n ? 'plein' : '') + '">' + (i < n ? '✂︎' : '') + '</div>';
-      corps = '<div class="tampons">' + t + '</div><div class="info">' + c.tampons + ' tampon' + (c.tampons > 1 ? 's' : '') +
+      corps += '<div class="tampons">' + t + '</div><div class="info">' + c.tampons + ' tampon' + (c.tampons > 1 ? 's' : '') +
         (prochain ? ' · encore ' + (prochain.tampons - c.tampons) + ' pour : <b>' + esc(prochain.recompense) + '</b>' : '') + '</div>';
-      const atteints = paliers.filter((p) => c.tampons >= p.tampons);
-      if (atteints.length) corps += '<div class="info" style="margin-top:8px">🎁 Récompense disponible : <b>' + esc(atteints[atteints.length - 1].recompense) + '</b> (à demander à ton coiffeur)</div>';
+      recompenses = paliers.map((p) => [p.tampons, p.recompense, c.tampons >= p.tampons, 'tampons']);
+    } else {
+      const paliers = (c.paliers_points || []).slice().sort((a, b) => a.points - b.points);
+      const prochain = paliers.find((p) => p.points > c.points);
+      const pct = prochain ? Math.min(100, Math.round((c.points / prochain.points) * 100)) : 100;
+      corps += '<div class="gros">' + (c.points || 0) + ' <span style="font-size:18px">points</span></div>' +
+        '<div style="height:10px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden;margin:8px 0"><div style="height:10px;width:' + pct + '%;background:var(--or);border-radius:5px;transition:width 1s"></div></div>' +
+        '<div class="info">' + (prochain ? 'Plus que <b>' + (prochain.points - c.points) + ' points</b> avant : <b>' + esc(prochain.recompense) + '</b>' : 'Toutes les récompenses sont débloquées !') + '</div>' +
+        '<div class="info" style="margin-top:6px;font-size:13px">' + esc(c.points_par_euro || 1) + ' point(s) par euro dépensé</div>';
+      recompenses = paliers.map((p) => [p.points, p.recompense, c.points >= p.points, 'points']);
     }
+    corps += '<div class="info" style="margin-top:8px;font-size:13px">' + esc(statut[2]) + esc(suivant) + '</div>';
+    const blocRecompenses = recompenses.length ? '<div class="bloc"><h2>🎁 Mes récompenses</h2>' + recompenses.map((r) =>
+      '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #ECE6F7">' +
+      '<span style="font-weight:600;color:' + (r[2] ? '#0E9F6E' : '#1A1030') + '">' + (r[2] ? '✓ ' : '') + esc(r[1]) + '</span>' +
+      '<span style="color:#7B7194;font-size:13px">' + r[0] + ' ' + r[3] + '</span></div>').join('') +
+      '<p class="petit" style="margin-top:8px">Une récompense débloquée (✓) ? Demande-la à ton coiffeur lors de ta visite.</p></div>' : '';
 
     let html = bandeau + (c.photo ? '<img class="couverture" src="' + esc(c.photo) + '" alt="" />' : '') +
       '<div class="carte"><div class="entete">' + (c.logo ? '<img class="logo" src="' + esc(c.logo) + '" alt="" />' : '') +
       '<div class="salon">' + esc(c.salon) + '</div></div><h1>Bonjour ' + esc(c.prenom) + ' 👋</h1>' + corps + '</div>';
 
     // Ajouter au Wallet du téléphone
+    html += blocRecompenses;
     html += blocRdv();
     html += '<div class="bloc"><a class="bouton" href="/reserver.html?j=' + jeton + '">📅 Prendre rendez-vous</a></div>';
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -192,19 +206,6 @@
     if (android && C.GOOGLE_WALLET_ACTIF) {
       html += '<div class="bloc"><button class="bouton gwallet" id="wallet">Ajouter à Google Wallet</button>' +
         '<p class="petit">Ta carte se met à jour toute seule à chaque visite, avec une notification.</p></div>';
-    }
-
-    // Roue de la chance (bonus fidélité, sans lien avec les avis)
-    if (c.roue_active) {
-      if (c.roue_gain) {
-        html += '<div class="bloc"><h2>🎡 Roue de la chance</h2><div class="gain">' + esc(c.roue_gain) + '</div><p class="petit" style="text-align:center">' +
-          (c.roue_utilise ? 'Gain déjà utilisé. Merci !' : 'Montre cet écran à ton coiffeur lors de ta prochaine visite.') + '</p></div>';
-      } else if (c.visites >= c.roue_visite) {
-        html += '<div class="bloc" id="bloc-roue"><h2>🎡 Ta roue de la chance est débloquée !</h2>' + roueHtml(c.roue_gains || []) +
-          '<button class="bouton" id="lancer">Lancer la roue</button><p class="petit" id="msg-roue"></p></div>';
-      } else {
-        html += '<div class="bloc"><h2>🎡 Roue de la chance</h2><p class="petit">Débloquée à ta ' + c.roue_visite + 'e visite (tu en es à ' + c.visites + ').</p></div>';
-      }
     }
 
     if (c.lien_avis) {
@@ -229,8 +230,6 @@
       };
     });
 
-    const b = document.getElementById('lancer');
-    if (b) b.onclick = () => tourner(c.roue_gains || [], b);
     const w = document.getElementById('wallet');
     if (w) w.onclick = () => {
       w.textContent = 'Préparation…';
@@ -243,38 +242,9 @@
     };
   }
 
-  function roueHtml(gains) {
-    const n = Math.max(1, gains.length);
-    const part = 360 / n;
-    const fond = gains.map((_, i) => couleurs[i % couleurs.length] + ' ' + (i * part) + 'deg ' + ((i + 1) * part) + 'deg').join(',');
-    const libs = gains.map((g, i) => {
-      const angle = i * part + part / 2 - 90;
-      return '<div class="lib" style="transform:rotate(' + angle + 'deg) translate(18px,-7px)">' + esc(g) + '</div>';
-    }).join('');
-    return '<div class="roue-zone"><div class="fleche"></div><div class="roue" id="roue" style="background:conic-gradient(' + fond + ')">' +
-      '<div style="position:relative;width:100%;height:100%">' + libs + '</div></div></div>';
-  }
 
-  function tourner(gains, bouton) {
-    bouton.disabled = true;
-    bouton.textContent = 'La roue tourne…';
-    const msg = document.getElementById('msg-roue');
-    // Le gain est tiré par le serveur : la page ne fait qu'afficher le résultat
-    rpc('tirer_roue', { p_jeton: jeton }).then((r) => {
-      const n = Math.max(1, gains.length);
-      const part = 360 / n;
-      const cible = 360 * 6 + (360 - (r.index * part + part / 2));
-      document.getElementById('roue').style.transform = 'rotate(' + cible + 'deg)';
-      setTimeout(() => {
-        bouton.style.display = 'none';
-        msg.innerHTML = '<div class="gain">🎉 ' + esc(r.gain) + '</div>Montre cet écran à ton coiffeur lors de ta prochaine visite.';
-      }, 4700);
-    }).catch((e) => {
-      bouton.disabled = false;
-      bouton.textContent = 'Lancer la roue';
-      msg.textContent = e.message;
-    });
-  }
+
+
 })();
 </script>
 </body>
