@@ -9,6 +9,7 @@
   <meta name="robots" content="noindex" />
   <title>Ma carte de fidélité</title>
   <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icone.png" />
   <style>
     :root { --noir:#2A0F4C; --violet:#7C3AED; --or:#E0A82E; --orc:#FFD66B; --gris:#7B7194; --fond:#F8F5FF; --vert:#16946A; }
     * { box-sizing: border-box; }
@@ -57,7 +58,9 @@
   const C = window.KAPHY || {};
   const m = location.pathname.match(/carte\/([a-f0-9]{32,})/i);
   const mv = location.pathname.match(/\/v\/([a-f0-9]{32,})/i);
+  // Le jeton est gardé sur le téléphone : la carte ouverte depuis l'écran d'accueil le retrouve
   let jeton = (m && m[1]) || new URLSearchParams(location.search).get('j');
+  try { if (jeton) localStorage.setItem('kaphy-jeton', jeton); else if (!location.search.includes('v=')) jeton = localStorage.getItem('kaphy-jeton'); } catch (_) {}
   const codeVisite = (mv && mv[1]) || new URLSearchParams(location.search).get('v');
   let bandeau = '';
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -103,7 +106,7 @@
     }, 8000);
   }
   function charger() {
-    Promise.all([rpc('carte_publique', { p_jeton: jeton }), chargerRdv()]).then(([c]) => { afficher(c); surveiller(); }).catch(() => {
+    Promise.all([rpc('carte_publique', { p_jeton: jeton }), chargerRdv()]).then(([c]) => { afficher(c); surveiller(); verifierRappels(); }).catch(() => {
       app.innerHTML = '<p class="erreur">Impossible de charger ta carte. Vérifie ta connexion et réessaie.</p>';
     });
   }
@@ -112,6 +115,7 @@
     // Le client vient de scanner le QR affiché par KAPHY : on crédite sa visite (une seule fois)
     rpc('scanner_code', { p_code: codeVisite }).then((r) => {
       jeton = r.jeton;
+      try { localStorage.setItem('kaphy-jeton', jeton); } catch (_) {}
       history.replaceState(null, '', '/index.html?j=' + jeton); // l'adresse de SA carte, à garder
       bandeau = r.deja
         ? '<div class="bandeau info">Ce code a déjà été scanné : ta visite est bien comptée.</div>'
@@ -150,6 +154,61 @@
         '<button class="petitbouton" data-annuler="' + esc(r.id) + '">Annuler</button></div>' : '';
       return '<div class="rdv"><b>' + esc(r.libelle || 'Rendez-vous') + '</b><br>' + esc(date) + '<br>' + etat + actions + '</div>';
     }).join('') + '<p class="petit" style="margin-top:8px">« Ajouter à mon agenda » te rappelle ton rendez-vous la veille et 2 h avant.</p></div>';
+  }
+
+  // ===== Rappels automatiques (notifications) =====
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const installee = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  const pushPossible = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  let etatRappels = 'inconnu'; // inconnu | actif | possible | bloque | ios | impossible | erreur
+  function cleEnOctets(b64) {
+    const p = '='.repeat((4 - (b64.length % 4)) % 4);
+    const brut = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from([...brut].map((x) => x.charCodeAt(0)));
+  }
+  function envoyerAbonnement(sub) {
+    const j = sub.toJSON();
+    return rpc('abonner_push', { p_jeton: jeton, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+  }
+  async function verifierRappels() {
+    if (!pushPossible) etatRappels = ios && !installee ? 'ios' : 'impossible';
+    else if (Notification.permission === 'denied') etatRappels = 'bloque';
+    else {
+      try {
+        const reg = await navigator.serviceWorker.register('/sw.js');
+        const sub = await reg.pushManager.getSubscription();
+        if (sub && Notification.permission === 'granted') { etatRappels = 'actif'; envoyerAbonnement(sub).catch(() => {}); }
+        else etatRappels = 'possible';
+      } catch (_) { etatRappels = 'impossible'; }
+    }
+    if (derniere) afficher(derniere);
+  }
+  async function activerRappels() {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { etatRappels = perm === 'denied' ? 'bloque' : 'possible'; afficher(derniere); return; }
+      const r = await fetch(C.SUPABASE_URL + '/functions/v1/push', { method: 'POST', headers: { apikey: C.SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'cle' }) });
+      const d = await r.json();
+      if (!d.cle) throw new Error();
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cleEnOctets(d.cle) }));
+      await envoyerAbonnement(sub);
+      etatRappels = 'actif';
+      bandeau = '<div class="bandeau">🔔 Rappels activés ! Tu seras prévenu la veille de tes rendez-vous.</div>';
+    } catch (_) { etatRappels = 'erreur'; }
+    afficher(derniere);
+  }
+  function blocRappels() {
+    const t = {
+      actif: '<p class="petit">✅ <b>Rappels activés.</b> Tu reçois une notification la veille de chaque rendez-vous, quand ton coiffeur le confirme, et si une place se libère.</p>',
+      possible: '<p class="petit">Une notification la veille de ton rendez-vous, et quand une place se libère. Gratuit, sans application.</p><button class="bouton" id="rappels">🔔 Recevoir mes rappels</button>',
+      bloque: '<p class="petit">Les notifications sont bloquées pour ce site. Autorise-les dans les réglages de ton navigateur pour recevoir tes rappels.</p>',
+      ios: '<p class="petit">Sur iPhone : ajoute d’abord ta carte à l’écran d’accueil (bouton <b>Partager</b> puis <b>Sur l’écran d’accueil</b>), ouvre-la depuis l’icône, puis active les rappels ici.</p>',
+      impossible: '<p class="petit">Ton navigateur ne gère pas les notifications. Utilise « Ajouter à mon agenda » sur tes rendez-vous.</p>',
+      erreur: '<p class="petit">Les rappels ne sont pas encore disponibles chez ton coiffeur. Réessaie plus tard.</p><button class="bouton clair" id="rappels">Réessayer</button>',
+    }[etatRappels];
+    return t ? '<div class="bloc"><h2>🔔 Rappels de rendez-vous</h2>' + t + '</div>' : '';
   }
 
   function afficher(c, anime) {
@@ -197,7 +256,7 @@
     html += blocRecompenses;
     html += blocRdv();
     html += '<div class="bloc"><a class="bouton" href="/reserver.html?j=' + jeton + '">📅 Prendre rendez-vous</a></div>';
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    html += blocRappels();
     const android = /android/i.test(navigator.userAgent);
     if (ios && C.APPLE_WALLET_ACTIF) {
       html += '<div class="bloc"><a class="bouton wallet" href="' + C.SUPABASE_URL + '/functions/v1/apple-pass/pass/' + jeton + '"> Ajouter à Apple Wallet</a>' +
@@ -229,6 +288,9 @@
           .catch((e) => alert(e.message));
       };
     });
+
+    const br = document.getElementById('rappels');
+    if (br) br.onclick = () => { br.textContent = 'Activation…'; activerRappels(); };
 
     const w = document.getElementById('wallet');
     if (w) w.onclick = () => {

@@ -37,7 +37,7 @@
   const JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
   const MOIS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
   const MOMENTS = [['matin','Le matin'],['apres_midi','L’après-midi'],['soir','Fin de journée'],['peu_importe','Peu importe']];
-  const etat = { presta: null, jour: null, creneau: null, moment: 'peu_importe', note: '', dispo: null, chargement: false, erreur: '' };
+  const etat = { coiffeur: null, attente: null, presta: null, jour: null, creneau: null, moment: 'peu_importe', note: '', dispo: null, chargement: false, erreur: '' };
   let infos = null;
 
   function rpc(nom, args) {
@@ -60,7 +60,10 @@
     if (!etat.presta || !etat.jour) { dessiner(); return; }
     etat.chargement = true; dessiner();
     const jourDemande = etat.jour, prestaDemandee = etat.presta;
-    rpc('creneaux_reservation', { p_jeton: jeton, p_prestation: etat.presta, p_jour: etat.jour })
+    const equipe = infos && infos.equipe && infos.equipe.length;
+    (equipe
+      ? rpc('creneaux_reservation_avec', { p_jeton: jeton, p_prestation: etat.presta, p_jour: etat.jour, p_coiffeur: etat.coiffeur })
+      : rpc('creneaux_reservation', { p_jeton: jeton, p_prestation: etat.presta, p_jour: etat.jour }))
       .then((r) => { if (etat.jour === jourDemande && etat.presta === prestaDemandee) etat.dispo = r; })
       .catch((e) => { etat.erreur = e.message; })
       .finally(() => { etat.chargement = false; dessiner(); });
@@ -76,6 +79,10 @@
       '<button class="chip' + (etat.presta === p.id ? ' on' : '') + '" data-p="' + esc(p.id) + '">' + esc(p.nom) + '<small>' + p.minutes + ' min</small></button>'
     ).join('') + '</div>';
 
+    if (i.equipe && i.equipe.length) {
+      html += '<h2>Avec qui ?</h2><div class="chips">' + [{ id: null, nom: 'Peu importe' }].concat(i.equipe).map((c) =>
+        '<button class="chip' + (etat.coiffeur === c.id ? ' on' : '') + '" data-co="' + esc(c.id || '') + '">' + esc(c.nom) + '</button>').join('') + '</div>';
+    }
     html += '<h2>2. Quel jour ?</h2><div class="chips">';
     for (let k = 0; k < 28; k++) {
       const d = new Date(); d.setDate(d.getDate() + k);
@@ -101,7 +108,10 @@
             '<button class="chip' + (etat.moment === x[0] ? ' on' : '') + '" data-m="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
           peutConfirmer = true;
         } else if (!d.creneaux || !d.creneaux.length) {
-          html += '<p class="err">Aucun créneau libre ce jour-là. Essaie un autre jour.</p>';
+          html += '<p class="err">Aucun créneau libre ce jour-là.</p>';
+          html += etat.attente === etat.jour
+            ? '<div class="info">✅ C’est noté ! Si une place se libère le ' + esc(jourLisible(etat.jour)) + ', tu seras prévenu (active les rappels sur ta carte pour recevoir une notification).</div>'
+            : '<button class="go" id="attente" style="background:#fff;color:#2A0F4C;border:1px solid #ECE6F7">🔔 Préviens-moi si une place se libère</button>';
         } else {
           mode = 'direct';
           html += '<div class="chips">' + d.creneaux.map((c) => '<button class="chip' + (etat.creneau === c ? ' on' : '') + '" data-c="' + c + '">' + heure(c) + '</button>').join('') + '</div>';
@@ -118,9 +128,17 @@
     app.innerHTML = html;
 
     app.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => { etat.presta = b.getAttribute('data-p'); chargerCreneaux(); }; });
+    app.querySelectorAll('[data-co]').forEach((b) => { b.onclick = () => { etat.coiffeur = b.getAttribute('data-co') || null; chargerCreneaux(); }; });
     app.querySelectorAll('[data-j]').forEach((b) => { b.onclick = () => { etat.jour = b.getAttribute('data-j'); chargerCreneaux(); }; });
     app.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { etat.creneau = Number(b.getAttribute('data-c')); dessiner(); }; });
     app.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { etat.moment = b.getAttribute('data-m'); dessiner(); }; });
+    const att = document.getElementById('attente');
+    if (att) att.onclick = () => {
+      att.textContent = 'Inscription…';
+      rpc('rejoindre_attente', { p_jeton: jeton, p_jour: etat.jour, p_prestation: etat.presta })
+        .then(() => { etat.attente = etat.jour; dessiner(); })
+        .catch((e) => { att.textContent = e.message; });
+    };
     const note = document.getElementById('note');
     if (note) note.oninput = () => { etat.note = note.value; };
 
@@ -133,7 +151,9 @@
           .catch((e) => { msg.className = 'err'; msg.textContent = e.message; });
         return;
       }
-      rpc('reserver_rdv', { p_jeton: jeton, p_prestation: etat.presta, p_jour: etat.jour, p_debut: etat.creneau, p_message: etat.note })
+      (infos.equipe && infos.equipe.length
+        ? rpc('reserver_rdv_avec', { p_jeton: jeton, p_prestation: etat.presta, p_jour: etat.jour, p_debut: etat.creneau, p_message: etat.note, p_coiffeur: etat.coiffeur })
+        : rpc('reserver_rdv', { p_jeton: jeton, p_prestation: etat.presta, p_jour: etat.jour, p_debut: etat.creneau, p_message: etat.note }))
         .then((r) => {
           let ics = '';
           if (r.debut && r.fin) {
@@ -146,7 +166,7 @@
             ics = '<a class="go" style="background:#fff;color:#2A0F4C;border:1px solid #ECE6F7" download="rendez-vous.ics" href="data:text/calendar;charset=utf-8,' + encodeURIComponent(txt) + '">🔔 Ajouter à mon agenda (rappel la veille et 2 h avant)</a>';
           }
           app.innerHTML = '<h1 class="ok">Réservation envoyée ✅</h1><p><b>' + esc(r.prestation) + '</b><br>' + esc(jourLisible(etat.jour)) + ' à ' + esc(heure(etat.creneau)) +
-            '</p><p style="margin-top:12px">Le créneau est bloqué pour toi. Ton coiffeur va le confirmer : tu verras « Confirmé ✓ » sur ta carte.</p>' +
+            (r.coiffeur ? '<br>avec ' + esc(r.coiffeur) : '') + '</p><p style="margin-top:12px">Le créneau est bloqué pour toi. Ton coiffeur va le confirmer : tu verras « Confirmé ✓ » sur ta carte.</p>' +
             ics + '<a class="go" href="/index.html?j=' + jeton + '">Retour à ma carte</a>';
         })
         .catch((e) => { msg.className = 'err'; msg.textContent = e.message; chargerCreneaux(); });

@@ -1,8 +1,13 @@
 {
   "name": "Ma carte de fidélité",
-  "short_name": "Fidélité",
+  "short_name": "Ma carte",
   "display": "standalone",
-  "background_color": "#f5f5f7",
-  "theme_color": "#111111",
-  "start_url": "."
+  "background_color": "#F8F5FF",
+  "theme_color": "#2A0F4C",
+  "start_url": "/index.html",
+  "scope": "/",
+  "icons": [
+    { "src": "/icone.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
 }
