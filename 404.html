@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KAPHY</title></head>
+<body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#5A5446">
+<p id="m">Chargement…</p>
+<script>
+// GitHub Pages n'a pas de redirections : cette page renvoie les anciens liens vers la bonne page
+(function () {
+  var p = location.pathname, m;
+  if ((m = p.match(/\/reserver\/([a-f0-9]{32,})/i))) return location.replace('/reserver.html?j=' + m[1]);
+  if ((m = p.match(/\/adresse\/([a-f0-9]{32,})/i))) return location.replace('/adresse.html?t=' + m[1]);
+  if ((m = p.match(/\/carte\/([a-f0-9]{32,})/i)))   return location.replace('/index.html?j=' + m[1]);
+  if ((m = p.match(/\/v\/([a-f0-9]{32,})/i)))       return location.replace('/index.html?v=' + m[1]);
+  document.getElementById('m').textContent = 'Page introuvable.';
+})();
+</script></body></html>

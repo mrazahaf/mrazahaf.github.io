@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0E0E10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="robots" content="noindex" />
+  <title>Ma carte de fidélité</title>
+  <link rel="manifest" href="/manifest.json" />
+  <style>
+    :root { --noir:#0E0E10; --violet:#8C6D2F; --or:#C9A24D; --orc:#F3D58F; --gris:#8A8373; --fond:#FAF8F3; --vert:#16946A; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--noir); }
+    main { max-width:440px; margin:0 auto; padding:24px 18px 48px; }
+    .carte { background:linear-gradient(135deg,#0B0B0D,#1A1713 55%,#3A2E17); color:#fff; border-radius:24px; padding:24px; box-shadow:0 16px 40px rgba(43,19,64,.35); position:relative; overflow:hidden; }
+    .couverture { width:100%; height:150px; object-fit:cover; border-radius:24px 24px 0 0; display:block; margin-bottom:-24px; }
+    .entete { display:flex; align-items:center; gap:12px; }
+    .logo { width:48px; height:48px; border-radius:14px; object-fit:cover; background:#fff; }
+    .bandeau { background:#E3F5EE; color:#0B5E43; border-radius:16px; padding:14px 16px; margin-bottom:14px; font-weight:700; }
+    .bandeau.info { background:#FBF3E2; color:#7A4F12; }
+    .message { margin-top:12px; color:var(--orc); font-weight:700; }
+    .salon { font-size:13px; letter-spacing:.12em; text-transform:uppercase; opacity:.7; }
+    h1 { margin:8px 0 18px; font-size:28px; }
+    .tampons { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin:6px 0 14px; }
+    .t { aspect-ratio:1; border-radius:50%; border:2px dashed rgba(255,255,255,.35); display:flex; align-items:center; justify-content:center; font-size:20px; }
+    .t.plein { background:var(--or); color:var(--noir); border:none; }
+    .gros { font-size:40px; font-weight:800; margin:4px 0; }
+    .info { opacity:.8; font-size:15px; }
+    .bloc { background:#fff; border-radius:20px; padding:18px; margin-top:16px; box-shadow:0 4px 14px rgba(43,19,64,.07); }
+    .bloc h2 { margin:0 0 8px; font-size:18px; }
+    .bouton { display:block; width:100%; text-align:center; background:var(--noir); color:#fff; border:none; border-radius:14px; padding:15px; font-size:16px; font-weight:600; text-decoration:none; cursor:pointer; margin-top:10px; }
+    .bouton.clair { background:#fff; color:var(--noir); border:1px solid #E8E1D3; }
+    .bouton.wallet { background:#000; }
+    .bouton.gwallet { background:#1f1f1f; }
+    .petit { color:var(--gris); font-size:13px; line-height:1.45; }
+    .roue-zone { position:relative; width:260px; height:260px; margin:14px auto 6px; }
+    .roue { width:100%; height:100%; border-radius:50%; transition:transform 4.5s cubic-bezier(.17,.67,.21,1); border:6px solid var(--noir); box-shadow:0 10px 30px rgba(43,19,64,.25); }
+    .fleche { position:absolute; top:-10px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:14px solid transparent; border-right:14px solid transparent; border-top:26px solid var(--noir); z-index:2; }
+    .lib { position:absolute; left:50%; top:50%; width:110px; margin-left:0; transform-origin:0 0; font-size:12px; font-weight:700; color:#111; }
+    .gain { font-size:22px; font-weight:800; color:var(--or); text-align:center; margin-top:8px; }
+    .erreur { text-align:center; padding:60px 20px; color:var(--gris); }
+    footer { text-align:center; margin-top:24px; }
+    footer a { color:var(--gris); font-size:13px; }
+  </style>
+  <script src="/config.js"></script>
+</head>
+<body>
+<main id="app"><p class="erreur">Chargement de ta carte…</p></main>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  const C = window.KAPHY || {};
+  const m = location.pathname.match(/carte\/([a-f0-9]{32,})/i);
+  const mv = location.pathname.match(/\/v\/([a-f0-9]{32,})/i);
+  let jeton = (m && m[1]) || new URLSearchParams(location.search).get('j');
+  const codeVisite = (mv && mv[1]) || new URLSearchParams(location.search).get('v');
+  let bandeau = '';
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const euros = (n) => Number(n || 0).toFixed(2).replace('.', ',') + ' €';
+  const couleurs = ['#ffd166','#06d6a0','#ef476f','#118ab2','#f78c6b','#83d483','#c77dff','#ffb4a2'];
+
+  function rpc(nom, args) {
+    return fetch(C.SUPABASE_URL + '/rest/v1/rpc/' + nom, {
+      method: 'POST',
+      headers: { apikey: C.SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    }).then(async (r) => {
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((d && d.message) || 'Erreur ' + r.status);
+      return d;
+    });
+  }
+
+  function rafraichirWallets() {
+    // Met à jour la carte dans Google / Apple Wallet (notification sur l'écran verrouillé)
+    const h = { apikey: C.SUPABASE_KEY, 'Content-Type': 'application/json' };
+    if (C.GOOGLE_WALLET_ACTIF) fetch(C.SUPABASE_URL + '/functions/v1/wallet', { method: 'POST', headers: h, body: JSON.stringify({ action: 'maj', jeton }) }).catch(() => {});
+    if (C.APPLE_WALLET_ACTIF) fetch(C.SUPABASE_URL + '/functions/v1/apple-pass/push', { method: 'POST', headers: h, body: JSON.stringify({ jeton }) }).catch(() => {});
+  }
+
+  function charger() {
+    rpc('carte_publique', { p_jeton: jeton }).then(afficher).catch(() => {
+      app.innerHTML = '<p class="erreur">Impossible de charger ta carte. Vérifie ta connexion et réessaie.</p>';
+    });
+  }
+
+  if (codeVisite) {
+    // Le client vient de scanner le QR affiché par KAPHY : on crédite sa visite (une seule fois)
+    rpc('scanner_code', { p_code: codeVisite }).then((r) => {
+      jeton = r.jeton;
+      history.replaceState(null, '', '/index.html?j=' + jeton); // l'adresse de SA carte, à garder
+      bandeau = r.deja
+        ? '<div class="bandeau info">Ce code a déjà été scanné : ta visite est bien comptée.</div>'
+        : '<div class="bandeau">✅ ' + esc(r.message || 'Visite enregistrée !') + '</div>';
+      if (!r.deja) rafraichirWallets();
+      charger();
+    }).catch((e) => {
+      app.innerHTML = '<p class="erreur">' + esc(e.message) + '</p>';
+    });
+  } else if (!jeton) {
+    app.innerHTML = '<p class="erreur">Lien de carte invalide.</p>';
+  } else {
+    charger();
+  }
+
+  function afficher(c) {
+    if (!c) { app.innerHTML = '<p class="erreur">Cette carte n’existe pas ou a été supprimée.</p>'; return; }
+    const paliers = (c.paliers || []).slice().sort((a, b) => a.tampons - b.tampons);
+    const prochain = paliers.find((p) => p.tampons > c.tampons);
+    const max = Math.max(10, ...(paliers.map((p) => p.tampons)));
+    let corps = '';
+    if (c.mode === 'cagnotte') {
+      corps = '<div class="info">Ta cagnotte</div><div class="gros">' + euros(c.cagnotte) + '</div>' +
+        '<div class="info">' + esc(c.cagnotte_pct) + ' % de chaque prestation te sont crédités.</div>';
+    } else {
+      const n = Math.min(c.tampons, max);
+      let t = '';
+      for (let i = 0; i < max; i++) t += '<div class="t ' + (i < n ? 'plein' : '') + '">' + (i < n ? '✂︎' : '') + '</div>';
+      corps = '<div class="tampons">' + t + '</div><div class="info">' + c.tampons + ' tampon' + (c.tampons > 1 ? 's' : '') +
+        (prochain ? ' · encore ' + (prochain.tampons - c.tampons) + ' pour : <b>' + esc(prochain.recompense) + '</b>' : '') + '</div>';
+      const atteints = paliers.filter((p) => c.tampons >= p.tampons);
+      if (atteints.length) corps += '<div class="info" style="margin-top:8px">🎁 Récompense disponible : <b>' + esc(atteints[atteints.length - 1].recompense) + '</b> (à demander à ton coiffeur)</div>';
+    }
+
+    let html = bandeau + (c.photo ? '<img class="couverture" src="' + esc(c.photo) + '" alt="" />' : '') +
+      '<div class="carte"><div class="entete">' + (c.logo ? '<img class="logo" src="' + esc(c.logo) + '" alt="" />' : '') +
+      '<div class="salon">' + esc(c.salon) + '</div></div><h1>Bonjour ' + esc(c.prenom) + ' 👋</h1>' + corps + '</div>';
+
+    // Ajouter au Wallet du téléphone
+    html += '<div class="bloc"><a class="bouton" href="/reserver.html?j=' + jeton + '">📅 Prendre rendez-vous</a></div>';
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const android = /android/i.test(navigator.userAgent);
+    if (ios && C.APPLE_WALLET_ACTIF) {
+      html += '<div class="bloc"><a class="bouton wallet" href="' + C.SUPABASE_URL + '/functions/v1/apple-pass/pass/' + jeton + '"> Ajouter à Apple Wallet</a>' +
+        '<p class="petit">Ta carte se met à jour toute seule à chaque visite, avec une notification.</p></div>';
+    }
+    if (android && C.GOOGLE_WALLET_ACTIF) {
+      html += '<div class="bloc"><button class="bouton gwallet" id="wallet">Ajouter à Google Wallet</button>' +
+        '<p class="petit">Ta carte se met à jour toute seule à chaque visite, avec une notification.</p></div>';
+    }
+
+    // Roue de la chance (bonus fidélité, sans lien avec les avis)
+    if (c.roue_active) {
+      if (c.roue_gain) {
+        html += '<div class="bloc"><h2>🎡 Roue de la chance</h2><div class="gain">' + esc(c.roue_gain) + '</div><p class="petit" style="text-align:center">' +
+          (c.roue_utilise ? 'Gain déjà utilisé. Merci !' : 'Montre cet écran à ton coiffeur lors de ta prochaine visite.') + '</p></div>';
+      } else if (c.visites >= c.roue_visite) {
+        html += '<div class="bloc" id="bloc-roue"><h2>🎡 Ta roue de la chance est débloquée !</h2>' + roueHtml(c.roue_gains || []) +
+          '<button class="bouton" id="lancer">Lancer la roue</button><p class="petit" id="msg-roue"></p></div>';
+      } else {
+        html += '<div class="bloc"><h2>🎡 Roue de la chance</h2><p class="petit">Débloquée à ta ' + c.roue_visite + 'e visite (tu en es à ' + c.visites + ').</p></div>';
+      }
+    }
+
+    if (c.lien_avis) {
+      html += '<div class="bloc"><h2>Vous avez aimé ?</h2><p class="petit">Votre avis aide beaucoup un petit salon.</p>' +
+        '<a class="bouton clair" href="' + esc(c.lien_avis) + '" target="_blank" rel="noopener">Laissez-nous un avis Google</a></div>';
+    }
+
+    html += '<div class="bloc"><h2>📲 Garde ta carte sur ton écran d’accueil</h2><p class="petit">' +
+      (ios ? 'Sur iPhone : touche le bouton <b>Partager</b> (carré avec une flèche) puis <b>Sur l’écran d’accueil</b>.'
+           : 'Sur Android : touche le menu <b>⋮</b> du navigateur puis <b>Ajouter à l’écran d’accueil</b>.') +
+      ' Ta carte se met à jour toute seule.</p></div>';
+
+    html += '<footer><a href="/confidentialite.html">Confidentialité et suppression des données</a></footer>';
+    app.innerHTML = html;
+
+    const b = document.getElementById('lancer');
+    if (b) b.onclick = () => tourner(c.roue_gains || [], b);
+    const w = document.getElementById('wallet');
+    if (w) w.onclick = () => {
+      w.textContent = 'Préparation…';
+      fetch(C.SUPABASE_URL + '/functions/v1/wallet', {
+        method: 'POST',
+        headers: { apikey: C.SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'lien', jeton: jeton }),
+      }).then((r) => r.json()).then((d) => { if (d.url) location.href = d.url; else throw new Error(); })
+        .catch(() => { w.textContent = 'Google Wallet indisponible pour le moment'; });
+    };
+  }
+
+  function roueHtml(gains) {
+    const n = Math.max(1, gains.length);
+    const part = 360 / n;
+    const fond = gains.map((_, i) => couleurs[i % couleurs.length] + ' ' + (i * part) + 'deg ' + ((i + 1) * part) + 'deg').join(',');
+    const libs = gains.map((g, i) => {
+      const angle = i * part + part / 2 - 90;
+      return '<div class="lib" style="transform:rotate(' + angle + 'deg) translate(18px,-7px)">' + esc(g) + '</div>';
+    }).join('');
+    return '<div class="roue-zone"><div class="fleche"></div><div class="roue" id="roue" style="background:conic-gradient(' + fond + ')">' +
+      '<div style="position:relative;width:100%;height:100%">' + libs + '</div></div></div>';
+  }
+
+  function tourner(gains, bouton) {
+    bouton.disabled = true;
+    bouton.textContent = 'La roue tourne…';
+    const msg = document.getElementById('msg-roue');
+    // Le gain est tiré par le serveur : la page ne fait qu'afficher le résultat
+    rpc('tirer_roue', { p_jeton: jeton }).then((r) => {
+      const n = Math.max(1, gains.length);
+      const part = 360 / n;
+      const cible = 360 * 6 + (360 - (r.index * part + part / 2));
+      document.getElementById('roue').style.transform = 'rotate(' + cible + 'deg)';
+      setTimeout(() => {
+        bouton.style.display = 'none';
+        msg.innerHTML = '<div class="gain">🎉 ' + esc(r.gain) + '</div>Montre cet écran à ton coiffeur lors de ta prochaine visite.';
+      }, 4700);
+    }).catch((e) => {
+      bouton.disabled = false;
+      bouton.textContent = 'Lancer la roue';
+      msg.textContent = e.message;
+    });
+  }
+})();
+</script>
+</body>
+</html>
