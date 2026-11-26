@@ -4,22 +4,22 @@
   <meta charset="utf-8" />
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0E0E10" />
+  <meta name="theme-color" content="#2A0F4C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="robots" content="noindex" />
   <title>Ma carte de fidélité</title>
   <link rel="manifest" href="/manifest.json" />
   <style>
-    :root { --noir:#0E0E10; --violet:#8C6D2F; --or:#C9A24D; --orc:#F3D58F; --gris:#8A8373; --fond:#FAF8F3; --vert:#16946A; }
+    :root { --noir:#2A0F4C; --violet:#7C3AED; --or:#E0A82E; --orc:#FFD66B; --gris:#7B7194; --fond:#F8F5FF; --vert:#16946A; }
     * { box-sizing: border-box; }
     body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--noir); }
     main { max-width:440px; margin:0 auto; padding:24px 18px 48px; }
-    .carte { background:linear-gradient(135deg,#0B0B0D,#1A1713 55%,#3A2E17); color:#fff; border-radius:24px; padding:24px; box-shadow:0 16px 40px rgba(43,19,64,.35); position:relative; overflow:hidden; }
+    .carte { background:linear-gradient(135deg,#2A0F4C,#5B21B6 55%,#C026D3); color:#fff; border-radius:24px; padding:24px; box-shadow:0 16px 40px rgba(43,19,64,.35); position:relative; overflow:hidden; }
     .couverture { width:100%; height:150px; object-fit:cover; border-radius:24px 24px 0 0; display:block; margin-bottom:-24px; }
     .entete { display:flex; align-items:center; gap:12px; }
     .logo { width:48px; height:48px; border-radius:14px; object-fit:cover; background:#fff; }
     .bandeau { background:#E3F5EE; color:#0B5E43; border-radius:16px; padding:14px 16px; margin-bottom:14px; font-weight:700; }
-    .bandeau.info { background:#FBF3E2; color:#7A4F12; }
+    .bandeau.info { background:#FFF5DC; color:#8A5A00; }
     .message { margin-top:12px; color:var(--orc); font-weight:700; }
     .salon { font-size:13px; letter-spacing:.12em; text-transform:uppercase; opacity:.7; }
     h1 { margin:8px 0 18px; font-size:28px; }
@@ -30,8 +30,8 @@
     .info { opacity:.8; font-size:15px; }
     .bloc { background:#fff; border-radius:20px; padding:18px; margin-top:16px; box-shadow:0 4px 14px rgba(43,19,64,.07); }
     .bloc h2 { margin:0 0 8px; font-size:18px; }
-    .bouton { display:block; width:100%; text-align:center; background:var(--noir); color:#fff; border:none; border-radius:14px; padding:15px; font-size:16px; font-weight:600; text-decoration:none; cursor:pointer; margin-top:10px; }
-    .bouton.clair { background:#fff; color:var(--noir); border:1px solid #E8E1D3; }
+    .bouton { display:block; width:100%; text-align:center; background:linear-gradient(135deg,#5B21B6,#DB2777); color:#fff; border:none; border-radius:14px; padding:15px; font-size:16px; font-weight:600; text-decoration:none; cursor:pointer; margin-top:10px; }
+    .bouton.clair { background:#fff; color:var(--noir); border:1px solid #ECE6F7; }
     .bouton.wallet { background:#000; }
     .bouton.gwallet { background:#1f1f1f; }
     .petit { color:var(--gris); font-size:13px; line-height:1.45; }
@@ -43,6 +43,13 @@
     .erreur { text-align:center; padding:60px 20px; color:var(--gris); }
     footer { text-align:center; margin-top:24px; }
     footer a { color:var(--gris); font-size:13px; }
+    .rdv { border:1px solid #ECE6F7; border-radius:16px; padding:14px; margin-top:10px; }
+    .rdv b { color:#1A1030; } .rdv .etat { display:inline-block; font-size:12px; font-weight:700; border-radius:10px; padding:3px 9px; margin-top:6px; }
+    .attente { background:#FFF0DF; color:#B45309; } .confirme { background:#E2F7EF; color:#0E9F6E; } .refuse { background:#FDE8EE; color:#E02D5B; }
+    .liens { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+    .petitbouton { border:1px solid #ECE6F7; background:#fff; border-radius:12px; padding:8px 12px; font-size:14px; font-weight:600; color:#2A0F4C; text-decoration:none; cursor:pointer; font-family:inherit; }
+    @keyframes pop { 0% { transform:scale(1); } 40% { transform:scale(1.06); } 100% { transform:scale(1); } }
+    .pop { animation:pop .7s ease; }
   </style>
   <script src="/config.js"></script>
 </head>
@@ -80,8 +87,27 @@
     if (C.APPLE_WALLET_ACTIF) fetch(C.SUPABASE_URL + '/functions/v1/apple-pass/push', { method: 'POST', headers: h, body: JSON.stringify({ jeton }) }).catch(() => {});
   }
 
+  let derniere = null, mesRdv = [];
+  function signature(c) { return c ? [c.tampons, c.cagnotte, c.visites, c.roue_gain].join('|') : ''; }
+  function chargerRdv() {
+    return rpc('mes_rdv', { p_jeton: jeton }).then((l) => { mesRdv = Array.isArray(l) ? l : []; }).catch(() => { mesRdv = []; });
+  }
+  // La carte se met à jour toute seule (toutes les 8 secondes quand elle est ouverte)
+  function surveiller() {
+    setInterval(() => {
+      if (document.hidden || !jeton) return;
+      Promise.all([rpc('carte_publique', { p_jeton: jeton }), chargerRdv()]).then(([c]) => {
+        if (!c) return;
+        const avant = derniere;
+        if (signature(c) !== signature(avant)) {
+          if (avant && c.tampons > avant.tampons) bandeau = '<div class="bandeau">🎉 Nouveau tampon ajouté !</div>';
+          afficher(c, !!avant);
+        }
+      }).catch(() => {});
+    }, 8000);
+  }
   function charger() {
-    rpc('carte_publique', { p_jeton: jeton }).then(afficher).catch(() => {
+    Promise.all([rpc('carte_publique', { p_jeton: jeton }), chargerRdv()]).then(([c]) => { afficher(c); surveiller(); }).catch(() => {
       app.innerHTML = '<p class="erreur">Impossible de charger ta carte. Vérifie ta connexion et réessaie.</p>';
     });
   }
@@ -105,7 +131,33 @@
     charger();
   }
 
-  function afficher(c) {
+  function ics(r) {
+    const f = (d) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//KAPHY//FR', 'BEGIN:VEVENT', 'UID:' + r.id + '@kaphy',
+      'DTSTAMP:' + f(Date.now()), 'DTSTART:' + f(r.debut), 'DTEND:' + f(r.fin), 'SUMMARY:' + (r.libelle || 'Rendez-vous') + ' - ' + (derniere ? derniere.salon : ''),
+      'BEGIN:VALARM', 'TRIGGER:-PT2H', 'ACTION:DISPLAY', 'DESCRIPTION:Rendez-vous coiffure dans 2 h', 'END:VALARM',
+      'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:Rendez-vous coiffure demain', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(txt);
+  }
+  function blocRdv() {
+    const JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+    const visibles = mesRdv.filter((r) => r.statut === 'prevu' || r.confirmation === 'refuse');
+    if (!visibles.length) return '';
+    return '<div class="bloc"><h2>📅 Mes rendez-vous</h2>' + visibles.map((r) => {
+      const d = new Date(r.debut);
+      const date = JOURS[d.getDay()] + ' ' + d.getDate() + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' à ' + d.getHours() + 'h' + String(d.getMinutes()).padStart(2, '0');
+      const etat = r.confirmation === 'refuse' ? '<span class="etat refuse">Refusé : choisis un autre créneau</span>'
+        : r.confirmation === 'en_attente' ? '<span class="etat attente">En attente de confirmation</span>'
+        : '<span class="etat confirme">Confirmé ✓</span>';
+      const actions = r.statut === 'prevu' ? '<div class="liens"><a class="petitbouton" download="rendez-vous.ics" href="' + ics(r) + '">🔔 Ajouter à mon agenda</a>' +
+        '<button class="petitbouton" data-annuler="' + esc(r.id) + '">Annuler</button></div>' : '';
+      return '<div class="rdv"><b>' + esc(r.libelle || 'Rendez-vous') + '</b><br>' + esc(date) + '<br>' + etat + actions + '</div>';
+    }).join('') + '<p class="petit" style="margin-top:8px">« Ajouter à mon agenda » te rappelle ton rendez-vous la veille et 2 h avant.</p></div>';
+  }
+
+  function afficher(c, anime) {
+    derniere = c;
     if (!c) { app.innerHTML = '<p class="erreur">Cette carte n’existe pas ou a été supprimée.</p>'; return; }
     const paliers = (c.paliers || []).slice().sort((a, b) => a.tampons - b.tampons);
     const prochain = paliers.find((p) => p.tampons > c.tampons);
@@ -129,6 +181,7 @@
       '<div class="salon">' + esc(c.salon) + '</div></div><h1>Bonjour ' + esc(c.prenom) + ' 👋</h1>' + corps + '</div>';
 
     // Ajouter au Wallet du téléphone
+    html += blocRdv();
     html += '<div class="bloc"><a class="bouton" href="/reserver.html?j=' + jeton + '">📅 Prendre rendez-vous</a></div>';
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const android = /android/i.test(navigator.userAgent);
@@ -166,6 +219,15 @@
 
     html += '<footer><a href="/confidentialite.html">Confidentialité et suppression des données</a></footer>';
     app.innerHTML = html;
+    if (anime) { const carte = app.querySelector('.carte'); if (carte) carte.classList.add('pop'); }
+    app.querySelectorAll('[data-annuler]').forEach((bt) => {
+      bt.onclick = () => {
+        if (!confirm('Annuler ce rendez-vous ?')) return;
+        rpc('annuler_rdv_client', { p_jeton: jeton, p_rdv: bt.getAttribute('data-annuler') })
+          .then(() => chargerRdv()).then(() => { bandeau = '<div class="bandeau info">Rendez-vous annulé. Ton coiffeur est prévenu.</div>'; afficher(derniere); })
+          .catch((e) => alert(e.message));
+      };
+    });
 
     const b = document.getElementById('lancer');
     if (b) b.onclick = () => tourner(c.roue_gains || [], b);
