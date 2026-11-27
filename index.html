@@ -4,23 +4,23 @@
   <meta charset="utf-8" />
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#2A0F4C" />
+  <meta name="theme-color" content="#1A1426" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="robots" content="noindex" />
   <title>Ma carte de fidélité</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/icone.png" />
   <style>
-    :root { --noir:#2A0F4C; --violet:#7C3AED; --or:#E0A82E; --orc:#FFD66B; --gris:#7B7194; --fond:#F8F5FF; --vert:#16946A; }
+    :root { --noir:#1A1426; --violet:#6E4BC4; --or:#C6A15B; --orc:#FFD66B; --gris:#857D92; --fond:#F8F6F3; --vert:#2E8B65; }
     * { box-sizing: border-box; }
     body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--noir); }
     main { max-width:440px; margin:0 auto; padding:24px 18px 48px; }
-    .carte { background:linear-gradient(135deg,#2A0F4C,#5B21B6 55%,#C026D3); color:#fff; border-radius:24px; padding:24px; box-shadow:0 16px 40px rgba(43,19,64,.35); position:relative; overflow:hidden; }
+    .carte { background:linear-gradient(135deg,#1A1426,#2C2140 55%,#4B3478); color:#fff; border-radius:24px; padding:24px; box-shadow:0 16px 40px rgba(43,19,64,.35); position:relative; overflow:hidden; }
     .couverture { width:100%; height:150px; object-fit:cover; border-radius:24px 24px 0 0; display:block; margin-bottom:-24px; }
     .entete { display:flex; align-items:center; gap:12px; }
     .logo { width:48px; height:48px; border-radius:14px; object-fit:cover; background:#fff; }
     .bandeau { background:#E3F5EE; color:#0B5E43; border-radius:16px; padding:14px 16px; margin-bottom:14px; font-weight:700; }
-    .bandeau.info { background:#FFF5DC; color:#8A5A00; }
+    .bandeau.info { background:#F7F0E1; color:#8A5A00; }
     .message { margin-top:12px; color:var(--orc); font-weight:700; }
     .salon { font-size:13px; letter-spacing:.12em; text-transform:uppercase; opacity:.7; }
     h1 { margin:8px 0 18px; font-size:28px; }
@@ -31,8 +31,8 @@
     .info { opacity:.8; font-size:15px; }
     .bloc { background:#fff; border-radius:20px; padding:18px; margin-top:16px; box-shadow:0 4px 14px rgba(43,19,64,.07); }
     .bloc h2 { margin:0 0 8px; font-size:18px; }
-    .bouton { display:block; width:100%; text-align:center; background:linear-gradient(135deg,#5B21B6,#DB2777); color:#fff; border:none; border-radius:14px; padding:15px; font-size:16px; font-weight:600; text-decoration:none; cursor:pointer; margin-top:10px; }
-    .bouton.clair { background:#fff; color:var(--noir); border:1px solid #ECE6F7; }
+    .bouton { display:block; width:100%; text-align:center; background:linear-gradient(135deg,#2C2140,#4B3478); color:#fff; border:none; border-radius:14px; padding:15px; font-size:16px; font-weight:600; text-decoration:none; cursor:pointer; margin-top:10px; }
+    .bouton.clair { background:#fff; color:var(--noir); border:1px solid #ECE7F0; }
     .bouton.wallet { background:#000; }
     .bouton.gwallet { background:#1f1f1f; }
     .petit { color:var(--gris); font-size:13px; line-height:1.45; }
@@ -40,11 +40,11 @@
     .erreur { text-align:center; padding:60px 20px; color:var(--gris); }
     footer { text-align:center; margin-top:24px; }
     footer a { color:var(--gris); font-size:13px; }
-    .rdv { border:1px solid #ECE6F7; border-radius:16px; padding:14px; margin-top:10px; }
-    .rdv b { color:#1A1030; } .rdv .etat { display:inline-block; font-size:12px; font-weight:700; border-radius:10px; padding:3px 9px; margin-top:6px; }
-    .attente { background:#FFF0DF; color:#B45309; } .confirme { background:#E2F7EF; color:#0E9F6E; } .refuse { background:#FDE8EE; color:#E02D5B; }
+    .rdv { border:1px solid #ECE7F0; border-radius:16px; padding:14px; margin-top:10px; }
+    .rdv b { color:#191520; } .rdv .etat { display:inline-block; font-size:12px; font-weight:700; border-radius:10px; padding:3px 9px; margin-top:6px; }
+    .attente { background:#FFF0DF; color:#B45309; } .confirme { background:#E2F7EF; color:#2E8B65; } .refuse { background:#FDE8EE; color:#E02D5B; }
     .liens { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
-    .petitbouton { border:1px solid #ECE6F7; background:#fff; border-radius:12px; padding:8px 12px; font-size:14px; font-weight:600; color:#2A0F4C; text-decoration:none; cursor:pointer; font-family:inherit; }
+    .petitbouton { border:1px solid #ECE7F0; background:#fff; border-radius:12px; padding:8px 12px; font-size:14px; font-weight:600; color:#1A1426; text-decoration:none; cursor:pointer; font-family:inherit; }
     @keyframes pop { 0% { transform:scale(1); } 40% { transform:scale(1.06); } 100% { transform:scale(1); } }
     .pop { animation:pop .7s ease; }
   </style>
@@ -65,7 +65,7 @@
   let bandeau = '';
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
   const euros = (n) => Number(n || 0).toFixed(2).replace('.', ',') + ' €';
-  const couleurs = ['#ffd166','#06d6a0','#ef476f','#118ab2','#f78c6b','#83d483','#c77dff','#ffb4a2'];
+  const couleurs = ['#E3C27E','#06d6a0','#ef476f','#118ab2','#f78c6b','#83d483','#c77dff','#ffb4a2'];
 
   function rpc(nom, args) {
     return fetch(C.SUPABASE_URL + '/rest/v1/rpc/' + nom, {
@@ -216,8 +216,8 @@
     if (!c) { app.innerHTML = '<p class="erreur">Cette carte n’existe pas ou a été supprimée.</p>'; return; }
     // Statut selon le nombre de visites
     const v = c.visites || 0;
-    const statut = v >= 9 ? ['Privilège', '#E0A82E', 'Priorité sur les créneaux et invitations aux nouveautés'] :
-      v >= 4 ? ['Habitué', '#7C3AED', 'Un petit plus offert à chaque visite'] : ['Nouveau', '#0E9F6E', 'Bienvenue ! Chaque euro dépensé te rapporte des points'];
+    const statut = v >= 9 ? ['Privilège', '#C6A15B', 'Priorité sur les créneaux et invitations aux nouveautés'] :
+      v >= 4 ? ['Habitué', '#6E4BC4', 'Un petit plus offert à chaque visite'] : ['Nouveau', '#2E8B65', 'Bienvenue ! Chaque euro dépensé te rapporte des points'];
     const suivant = v >= 9 ? '' : v >= 4 ? ' · Privilège dans ' + (9 - v) + ' visite(s)' : ' · Habitué dans ' + (4 - v) + ' visite(s)';
     let corps = '<div style="display:inline-block;background:' + statut[1] + ';color:#fff;border-radius:12px;padding:4px 10px;font-weight:800;font-size:12px;margin-bottom:10px">' + statut[0] + '</div>';
     let recompenses = '';
@@ -243,9 +243,9 @@
     }
     corps += '<div class="info" style="margin-top:8px;font-size:13px">' + esc(statut[2]) + esc(suivant) + '</div>';
     const blocRecompenses = recompenses.length ? '<div class="bloc"><h2>🎁 Mes récompenses</h2>' + recompenses.map((r) =>
-      '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #ECE6F7">' +
-      '<span style="font-weight:600;color:' + (r[2] ? '#0E9F6E' : '#1A1030') + '">' + (r[2] ? '✓ ' : '') + esc(r[1]) + '</span>' +
-      '<span style="color:#7B7194;font-size:13px">' + r[0] + ' ' + r[3] + '</span></div>').join('') +
+      '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #ECE7F0">' +
+      '<span style="font-weight:600;color:' + (r[2] ? '#2E8B65' : '#191520') + '">' + (r[2] ? '✓ ' : '') + esc(r[1]) + '</span>' +
+      '<span style="color:#857D92;font-size:13px">' + r[0] + ' ' + r[3] + '</span></div>').join('') +
       '<p class="petit" style="margin-top:8px">Une récompense débloquée (✓) ? Demande-la à ton coiffeur lors de ta visite.</p></div>' : '';
 
     let html = bandeau + (c.photo ? '<img class="couverture" src="' + esc(c.photo) + '" alt="" />' : '') +
