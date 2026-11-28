@@ -2,6 +2,8 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+  <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#1A1426" />
@@ -267,9 +269,9 @@
         '<p class="petit">Ta carte se met à jour toute seule à chaque visite, avec une notification.</p></div>';
     }
 
-    if (c.lien_avis) {
+    if (c.lien_avis && /^https:\/\//i.test(c.lien_avis)) {
       html += '<div class="bloc"><h2>Vous avez aimé ?</h2><p class="petit">Votre avis aide beaucoup un petit salon.</p>' +
-        '<a class="bouton clair" href="' + esc(c.lien_avis) + '" target="_blank" rel="noopener">Laissez-nous un avis Google</a></div>';
+        '<a class="bouton clair" href="' + esc(c.lien_avis) + '" target="_blank" rel="noopener noreferrer">Laissez-nous un avis Google</a></div>';
     }
 
     html += '<div class="bloc"><h2>📲 Garde ta carte sur ton écran d’accueil</h2><p class="petit">' +
