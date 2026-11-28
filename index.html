@@ -49,6 +49,7 @@
     .petitbouton { border:1px solid #ECE7F0; background:#fff; border-radius:12px; padding:8px 12px; font-size:14px; font-weight:600; color:#1A1426; text-decoration:none; cursor:pointer; font-family:inherit; }
     @keyframes pop { 0% { transform:scale(1); } 40% { transform:scale(1.06); } 100% { transform:scale(1); } }
     .pop { animation:pop .7s ease; }
+      .avec { color:#7A5C24; font-size:13px; font-weight:600; }
   </style>
   <script src="/config.js"></script>
 </head>
@@ -136,7 +137,7 @@
   function ics(r) {
     const f = (d) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//KAPHY//FR', 'BEGIN:VEVENT', 'UID:' + r.id + '@kaphy',
-      'DTSTAMP:' + f(Date.now()), 'DTSTART:' + f(r.debut), 'DTEND:' + f(r.fin), 'SUMMARY:' + (r.libelle || 'Rendez-vous') + ' - ' + (derniere ? derniere.salon : ''),
+      'DTSTAMP:' + f(Date.now()), 'DTSTART:' + f(r.debut), 'DTEND:' + f(r.fin), 'SUMMARY:' + (r.libelle || 'Rendez-vous') + (r.coiffeur ? ' avec ' + r.coiffeur : '') + ' - ' + (derniere ? derniere.salon : ''),
       'BEGIN:VALARM', 'TRIGGER:-PT2H', 'ACTION:DISPLAY', 'DESCRIPTION:Rendez-vous coiffure dans 2 h', 'END:VALARM',
       'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:Rendez-vous coiffure demain', 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
@@ -154,7 +155,7 @@
         : '<span class="etat confirme">Confirmé ✓</span>';
       const actions = r.statut === 'prevu' ? '<div class="liens"><a class="petitbouton" download="rendez-vous.ics" href="' + ics(r) + '">🔔 Ajouter à mon agenda</a>' +
         '<button class="petitbouton" data-annuler="' + esc(r.id) + '">Annuler</button></div>' : '';
-      return '<div class="rdv"><b>' + esc(r.libelle || 'Rendez-vous') + '</b><br>' + esc(date) + '<br>' + etat + actions + '</div>';
+      return '<div class="rdv"><b>' + esc(r.libelle || 'Rendez-vous') + '</b>' + (r.coiffeur ? ' <span class="avec">avec ' + esc(r.coiffeur) + '</span>' : '') + '<br>' + esc(date) + '<br>' + etat + actions + '</div>';
     }).join('') + '<p class="petit" style="margin-top:8px">« Ajouter à mon agenda » te rappelle ton rendez-vous la veille et 2 h avant.</p></div>';
   }
 

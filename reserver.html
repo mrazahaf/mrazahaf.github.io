@@ -17,6 +17,10 @@
     .chips { display:flex; flex-wrap:wrap; gap:8px; }
     .chip { border:1.5px solid #ECE7F0; background:#fff; border-radius:14px; padding:10px 14px; font-size:15px; font-weight:600; color:#191520; text-align:center; font-family:inherit; cursor:pointer; }
     .chip small { display:block; font-weight:400; color:#857D92; font-size:12px; }
+    .chip.co { display:inline-flex; align-items:center; gap:8px; }
+    .chip .ini { width:26px; height:26px; border-radius:13px; background:#F3ECDD; color:#7A5C24; display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; }
+    .chip.on .ini { background:#C6A15B; color:#1A1426; }
+    .aide { color:#857D92; font-size:13px; margin:-4px 0 10px; }
     .chip.on { background:#1A1426; color:#C6A15B; border-color:#1A1426; } .chip.on small { color:#E0CFFF; }
     .chip:disabled { opacity:.35; cursor:default; }
     textarea { width:100%; box-sizing:border-box; border:1px solid #ECE7F0; border-radius:14px; padding:12px; font-size:16px; min-height:70px; font-family:inherit; }
@@ -75,17 +79,20 @@
     const i = infos, h = i.horaires || {}, vide = Object.keys(h).length === 0;
     let html = '<h1>Bonjour ' + esc(i.prenom) + ' 👋</h1><p>Réserve ton prochain rendez-vous chez <b>' + esc(i.salon) + '</b>.</p>';
 
-    html += '<h2>1. Quelle prestation ?</h2>';
+    const avecEquipe = !!(i.equipe && i.equipe.length);
+    let n = 1;
+    if (avecEquipe) {
+      html += '<h2>' + (n++) + '. Avec qui ?</h2><p class="aide">Plusieurs coiffeurs travaillent ici : choisis la personne qui te coiffe.</p><div class="chips">' +
+        i.equipe.concat([{ id: null, nom: 'Peu importe', tous: true }]).map((c) =>
+        '<button class="chip co' + (etat.coiffeur === c.id ? ' on' : '') + '" data-co="' + esc(c.id || '') + '"><span class="ini">' + (c.tous ? '✦' : esc((c.nom || '?').trim().charAt(0).toUpperCase())) + '</span>' + esc(c.nom) + '</button>').join('') + '</div>';
+    }
+    html += '<h2>' + (n++) + '. Quelle prestation ?</h2>';
     if (!i.prestations.length) html += '<p class="err">Ton coiffeur n’a pas encore ajouté de prestation.</p>';
     html += '<div class="chips">' + i.prestations.map((p) =>
       '<button class="chip' + (etat.presta === p.id ? ' on' : '') + '" data-p="' + esc(p.id) + '">' + esc(p.nom) + '<small>' + p.minutes + ' min</small></button>'
     ).join('') + '</div>';
 
-    if (i.equipe && i.equipe.length) {
-      html += '<h2>Avec qui ?</h2><div class="chips">' + [{ id: null, nom: 'Peu importe' }].concat(i.equipe).map((c) =>
-        '<button class="chip' + (etat.coiffeur === c.id ? ' on' : '') + '" data-co="' + esc(c.id || '') + '">' + esc(c.nom) + '</button>').join('') + '</div>';
-    }
-    html += '<h2>2. Quel jour ?</h2><div class="chips">';
+    html += '<h2>' + (n++) + '. Quel jour ?</h2><div class="chips">';
     for (let k = 0; k < 28; k++) {
       const d = new Date(); d.setDate(d.getDate() + k);
       const iso = d.getDay() === 0 ? 7 : d.getDay();
@@ -98,7 +105,7 @@
 
     let peutConfirmer = false, mode = null;
     if (etat.presta && etat.jour) {
-      html += '<h2>3. Quelle heure ?</h2>';
+      html += '<h2>' + n + '. Quelle heure ?</h2>';
       if (etat.chargement) html += '<p>Recherche des créneaux libres…</p>';
       else if (etat.erreur) html += '<p class="err">' + esc(etat.erreur) + '</p>';
       else if (etat.dispo) {
