@@ -50,6 +50,10 @@
     @keyframes pop { 0% { transform:scale(1); } 40% { transform:scale(1.06); } 100% { transform:scale(1); } }
     .pop { animation:pop .7s ease; }
       .avec { color:#7A5C24; font-size:13px; font-weight:600; }
+      .avis .etoiles { display:flex; gap:6px; margin:10px 0; }
+    .avis .etoile { font-size:34px; line-height:1; background:none; border:none; color:#E4DCCB; cursor:pointer; padding:0 2px; transition:transform .15s, color .15s; }
+    .avis .etoile.on { color:#C6A15B; transform:scale(1.08); }
+    .avis textarea { width:100%; box-sizing:border-box; border:1.5px solid #ECE7F0; border-radius:14px; padding:12px; font:inherit; font-size:15px; margin-bottom:10px; resize:vertical; }
   </style>
   <script src="/config.js"></script>
 </head>
@@ -89,9 +93,11 @@
     if (C.APPLE_WALLET_ACTIF) fetch(C.SUPABASE_URL + '/functions/v1/apple-pass/push', { method: 'POST', headers: h, body: JSON.stringify({ jeton }) }).catch(() => {});
   }
 
-  let derniere = null, mesRdv = [];
+  let derniere = null, mesRdv = [], aNoter = null, noteChoisie = 0, avisEnvoye = null;
   function signature(c) { return c ? [c.tampons, c.points, c.visites].join('|') : ''; }
   function chargerRdv() {
+    // + la dernière visite à noter (avis privé pour le salon)
+    rpc('avis_a_donner', { p_jeton: jeton }).then((a) => { aNoter = a && a.rdv ? a : null; }).catch(() => {});
     return rpc('mes_rdv', { p_jeton: jeton }).then((l) => { mesRdv = Array.isArray(l) ? l : []; }).catch(() => { mesRdv = []; });
   }
   // La carte se met à jour toute seule (toutes les 8 secondes quand elle est ouverte)
@@ -214,6 +220,23 @@
     return t ? '<div class="bloc"><h2>🔔 Rappels de rendez-vous</h2>' + t + '</div>' : '';
   }
 
+  function blocAvis() {
+    if (avisEnvoye) {
+      return '<div class="bloc avis"><h2>Merci pour ton avis 💛</h2><p class="petit">Ton coiffeur le lit avec attention.</p>' +
+        (avisEnvoye.lien_avis ? '<p class="petit">Tu veux aussi le partager publiquement ?</p><a class="bouton clair" href="' + esc(avisEnvoye.lien_avis) + '" target="_blank" rel="noopener noreferrer">Laisser un avis Google</a>' : '') + '</div>';
+    }
+    if (!aNoter) return '';
+    const d = new Date(aNoter.debut);
+    const quand = d.getDate() + '/' + String(d.getMonth() + 1).padStart(2, '0');
+    let etoiles = '';
+    for (let i = 1; i <= 5; i++) etoiles += '<button class="etoile' + (i <= noteChoisie ? ' on' : '') + '" data-note="' + i + '" aria-label="' + i + ' étoile(s)">★</button>';
+    return '<div class="bloc avis"><h2>Comment s’est passée ta visite ?</h2><p class="petit">' + esc(aNoter.libelle || 'Rendez-vous') + ' du ' + quand +
+      (aNoter.coiffeur ? ' avec ' + esc(aNoter.coiffeur) : '') + ' · seul ton coiffeur verra ta réponse.</p>' +
+      '<div class="etoiles">' + etoiles + '</div>' +
+      (noteChoisie ? '<textarea id="avis-texte" maxlength="500" rows="3" placeholder="Un mot pour ton coiffeur ? (facultatif)"></textarea>' +
+        '<button class="bouton" id="avis-envoyer">Envoyer</button><p id="avis-msg" class="petit"></p>' : '') + '</div>';
+  }
+
   function afficher(c, anime) {
     derniere = c;
     if (!c) { app.innerHTML = '<p class="erreur">Cette carte n’existe pas ou a été supprimée.</p>'; return; }
@@ -257,6 +280,7 @@
 
     // Ajouter au Wallet du téléphone
     html += blocRecompenses;
+    html += blocAvis();
     html += blocRdv();
     html += '<div class="bloc"><a class="bouton" href="/reserver.html?j=' + jeton + '">📅 Prendre rendez-vous</a></div>';
     html += blocRappels();
@@ -270,7 +294,7 @@
         '<p class="petit">Ta carte se met à jour toute seule à chaque visite, avec une notification.</p></div>';
     }
 
-    if (c.lien_avis && /^https:\/\//i.test(c.lien_avis)) {
+    if (!avisEnvoye && c.lien_avis && /^https:\/\//i.test(c.lien_avis)) {
       html += '<div class="bloc"><h2>Vous avez aimé ?</h2><p class="petit">Votre avis aide beaucoup un petit salon.</p>' +
         '<a class="bouton clair" href="' + esc(c.lien_avis) + '" target="_blank" rel="noopener noreferrer">Laissez-nous un avis Google</a></div>';
     }
@@ -291,6 +315,18 @@
           .catch((e) => alert(e.message));
       };
     });
+
+    app.querySelectorAll('[data-note]').forEach((b) => {
+      b.onclick = () => { noteChoisie = Number(b.getAttribute('data-note')); afficher(derniere); const t = document.getElementById('avis-texte'); if (t) t.focus(); };
+    });
+    const envoyerAvis = document.getElementById('avis-envoyer');
+    if (envoyerAvis) envoyerAvis.onclick = () => {
+      envoyerAvis.disabled = true; envoyerAvis.textContent = 'Envoi…';
+      const texte = (document.getElementById('avis-texte') || {}).value || '';
+      rpc('laisser_avis', { p_jeton: jeton, p_rdv: aNoter.rdv, p_note: noteChoisie, p_commentaire: texte })
+        .then((r) => { avisEnvoye = r || { ok: true }; aNoter = null; afficher(derniere); })
+        .catch((e) => { envoyerAvis.disabled = false; envoyerAvis.textContent = 'Envoyer'; const m = document.getElementById('avis-msg'); if (m) m.textContent = e.message; });
+    };
 
     const br = document.getElementById('rappels');
     if (br) br.onclick = () => { br.textContent = 'Activation…'; activerRappels(); };
