@@ -54,6 +54,9 @@
     .avis .etoile { font-size:34px; line-height:1; background:none; border:none; color:#E4DCCB; cursor:pointer; padding:0 2px; transition:transform .15s, color .15s; }
     .avis .etoile.on { color:#C6A15B; transform:scale(1.08); }
     .avis textarea { width:100%; box-sizing:border-box; border:1.5px solid #ECE7F0; border-radius:14px; padding:12px; font:inherit; font-size:15px; margin-bottom:10px; resize:vertical; }
+      .acompte { background:#F7F0E1; color:#7A5C24; border-radius:12px; padding:10px 12px; margin-top:8px; font-size:14px; line-height:1.45; }
+    .acompte.ok { background:#E6F4EC; color:#2E8B65; }
+    .acompte .petitbouton.or { display:block; text-align:center; margin-top:8px; background:#1A1426; color:#C6A15B; border:none; }
   </style>
   <script src="/config.js"></script>
 </head>
@@ -93,6 +96,7 @@
     if (C.APPLE_WALLET_ACTIF) fetch(C.SUPABASE_URL + '/functions/v1/apple-pass/push', { method: 'POST', headers: h, body: JSON.stringify({ jeton }) }).catch(() => {});
   }
 
+  const prixTexte = (p) => (Math.round(Number(p) * 100) / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' €';
   let derniere = null, mesRdv = [], aNoter = null, noteChoisie = 0, avisEnvoye = null;
   function signature(c) { return c ? [c.tampons, c.points, c.visites].join('|') : ''; }
   function chargerRdv() {
@@ -161,7 +165,12 @@
         : '<span class="etat confirme">Confirmé ✓</span>';
       const actions = r.statut === 'prevu' ? '<div class="liens"><a class="petitbouton" download="rendez-vous.ics" href="' + ics(r) + '">🔔 Ajouter à mon agenda</a>' +
         '<button class="petitbouton" data-annuler="' + esc(r.id) + '">Annuler</button></div>' : '';
-      return '<div class="rdv"><b>' + esc(r.libelle || 'Rendez-vous') + '</b>' + (r.coiffeur ? ' <span class="avec">avec ' + esc(r.coiffeur) + '</span>' : '') + '<br>' + esc(date) + '<br>' + etat + actions + '</div>';
+      const acompte = Number(r.acompte || 0) > 0 && r.statut === 'prevu'
+        ? (r.acompte_recu ? '<div class="acompte ok">💳 Acompte de ' + esc(prixTexte(r.acompte)) + ' reçu ✓</div>'
+          : '<div class="acompte">💳 Acompte de <b>' + esc(prixTexte(r.acompte)) + '</b> à verser pour garder ton créneau' +
+            (/^https:\/\//i.test(r.lien_paiement || '') ? '<a class="petitbouton or" target="_blank" rel="noopener noreferrer" href="' + esc(r.lien_paiement) + '">Verser l’acompte</a>' : '') + '</div>')
+        : '';
+      return '<div class="rdv"><b>' + esc(r.libelle || 'Rendez-vous') + '</b>' + (r.coiffeur ? ' <span class="avec">avec ' + esc(r.coiffeur) + '</span>' : '') + '<br>' + esc(date) + '<br>' + etat + acompte + actions + '</div>';
     }).join('') + '<p class="petit" style="margin-top:8px">« Ajouter à mon agenda » te rappelle ton rendez-vous la veille et 2 h avant.</p></div>';
   }
 

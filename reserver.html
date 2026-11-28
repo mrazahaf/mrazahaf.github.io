@@ -147,6 +147,12 @@
           peutConfirmer = etat.creneau != null;
         }
       }
+      if (mode === 'direct' && Number(i.acompte_pct || 0) > 0) {
+        const p0 = (i.prestations || []).find((p) => p.id === etat.presta);
+        const r0 = etat.creneau != null ? remise(etat.jour, etat.creneau) : 0;
+        const ac = p0 && p0.prix != null ? Number(p0.prix) * (100 - r0) / 100 * Number(i.acompte_pct) / 100 : null;
+        html += '<div class="info">💳 Un acompte de ' + i.acompte_pct + ' %' + (ac ? ' (' + prixTexte(ac) + ')' : '') + ' est demandé : tu pourras le verser depuis ta carte juste après.</div>';
+      }
       if (mode) {
         html += '<h2>Un mot pour ton coiffeur (facultatif)</h2><textarea id="note" maxlength="300" placeholder="Une précision, une envie…">' + esc(etat.note) + '</textarea>';
       }
@@ -199,7 +205,7 @@
           }
           app.innerHTML = '<h1 class="ok">Réservation envoyée ✅</h1><p><b>' + esc(r.prestation) + '</b><br>' + esc(jourLisible(etat.jour)) + ' à ' + esc(heure(etat.creneau)) +
             (r.coiffeur ? '<br>avec ' + esc(r.coiffeur) : '') + '</p><p style="margin-top:12px">Le créneau est bloqué pour toi. Ton coiffeur va le confirmer : tu verras « Confirmé ✓ » sur ta carte.</p>' +
-            ics + '<a class="go" href="/index.html?j=' + jeton + '">Retour à ma carte</a>';
+            ics + '<a class="go" href="/index.html?j=' + jeton + '">' + (Number(infos.acompte_pct || 0) > 0 ? '💳 Verser l’acompte depuis ma carte' : 'Retour à ma carte') + '</a>';
         })
         .catch((e) => { msg.className = 'err'; msg.textContent = e.message; chargerCreneaux(); });
     };

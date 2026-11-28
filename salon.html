@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Salon de coiffure</title>
+  <style>
+    :root { --noir:#0F0D12; --or:#C6A15B; --or-clair:#F3ECDD; --bronze:#7A5C24; --fond:#F7F4EF; --texte:#191520; --gris:#857D92; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--texte); }
+    main { max-width:560px; margin:0 auto; padding:0 0 60px; }
+    .hero { position:relative; min-height:300px; background:linear-gradient(135deg,#0F0D12,#2C2230); color:#F7F4EF; padding:36px 22px 28px; overflow:hidden; border-radius:0 0 30px 30px; }
+    .hero.photo { background-size:cover; background-position:center; }
+    .hero.photo::before { content:''; position:absolute; inset:0; background:linear-gradient(180deg,rgba(15,13,18,.25),rgba(15,13,18,.88)); }
+    .hero > * { position:relative; }
+    .logo { width:64px; height:64px; border-radius:18px; object-fit:cover; border:2px solid rgba(198,161,91,.6); margin-bottom:14px; background:#fff; }
+    h1 { font-family:'Playfair Display','Didot','Bodoni 72',Georgia,serif; font-size:34px; margin:0; letter-spacing:.3px; }
+    .filet { width:46px; height:3px; background:var(--or); border-radius:2px; margin:12px 0; }
+    .desc { color:#D9D2C6; line-height:1.55; margin:0; white-space:pre-line; }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
+    .btn { display:inline-flex; align-items:center; gap:8px; text-decoration:none; border:none; cursor:pointer; font:inherit; font-weight:700; font-size:15px; padding:13px 18px; border-radius:14px; }
+    .btn.or { background:var(--or); color:var(--noir); }
+    .btn.clair { background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.25); }
+    .btn.noir { background:var(--noir); color:#F3E3BF; width:100%; justify-content:center; padding:16px; font-size:16px; }
+    section { margin:22px 16px 0; background:#fff; border-radius:22px; padding:20px; box-shadow:0 6px 20px rgba(15,13,18,.06); }
+    h2 { font-family:'Playfair Display','Didot','Bodoni 72',Georgia,serif; font-size:22px; margin:0 0 14px; display:flex; align-items:center; gap:10px; }
+    h2::before { content:''; width:4px; height:20px; border-radius:2px; background:linear-gradient(var(--or),var(--bronze)); }
+    .presta { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #F0ECE5; gap:12px; }
+    .presta:last-child { border-bottom:none; }
+    .presta b { display:block; } .presta small { color:var(--gris); }
+    .prix { font-weight:800; color:var(--bronze); white-space:nowrap; }
+    .galerie { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+    .galerie img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:12px; cursor:zoom-in; background:#eee; }
+    .horaire { display:flex; justify-content:space-between; padding:7px 0; color:#4D4659; }
+    .horaire.auj { font-weight:800; color:var(--texte); }
+    .ferme { color:#C23B55; }
+    .equipe { display:flex; gap:10px; flex-wrap:wrap; }
+    .membre { display:flex; align-items:center; gap:8px; background:var(--or-clair); color:var(--bronze); padding:8px 12px; border-radius:14px; font-weight:700; }
+    .membre i { font-style:normal; width:26px; height:26px; border-radius:13px; background:var(--noir); color:var(--or); display:inline-flex; align-items:center; justify-content:center; font-size:13px; }
+    label { display:block; font-size:13px; color:var(--gris); margin:12px 0 4px; }
+    input, select, textarea { width:100%; border:1.5px solid #ECE7F0; border-radius:14px; padding:12px; font:inherit; font-size:16px; background:#fff; color:var(--texte); }
+    input:focus, select:focus, textarea:focus { outline:none; border-color:var(--or); }
+    .chips { display:flex; flex-wrap:wrap; gap:8px; }
+    .chip { border:1.5px solid #ECE7F0; background:#fff; border-radius:14px; padding:9px 13px; font:inherit; font-weight:600; cursor:pointer; }
+    .chip.on { background:var(--noir); color:var(--or); border-color:var(--noir); }
+    .err { color:#C23B55; font-weight:600; margin-top:10px; } .ok { color:#2E8B65; }
+    .zoom { position:fixed; inset:0; background:rgba(15,13,18,.92); display:flex; align-items:center; justify-content:center; padding:20px; z-index:9; }
+    .zoom img { max-width:100%; max-height:85vh; border-radius:16px; }
+    .zoom p { position:absolute; bottom:24px; left:0; right:0; text-align:center; color:#F3E3BF; }
+    footer { text-align:center; color:var(--gris); font-size:12px; margin-top:28px; }
+    footer a { color:var(--gris); }
+    .vide { padding:60px 24px; text-align:center; }
+  </style>
+  <script src="/config.js"></script>
+</head>
+<body>
+<main id="app"><p class="vide">Chargement…</p></main>
+<script>
+(function () {
+  const C = window.KAPHY || {};
+  const app = document.getElementById('app');
+  const slug = (new URLSearchParams(location.search).get('s') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const JOURS = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+  const prixTexte = (p) => (Math.round(Number(p) * 100) / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' €';
+  const photo = (chemin) => C.SUPABASE_URL + '/storage/v1/object/public/kaphy-public/' + chemin.split('/').map(encodeURIComponent).join('/');
+  const urlSure = (u) => /^https:\/\//i.test(u || '') ? u : '';
+  const form = { presta: '', jour: '', moment: 'peu_importe' };
+
+  function rpc(nom, args) {
+    return fetch(C.SUPABASE_URL + '/rest/v1/rpc/' + nom, {
+      method: 'POST', headers: { apikey: C.SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args),
+    }).then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error((d && d.message) || 'Erreur ' + r.status); return d; });
+  }
+
+  function afficher(s) {
+    document.title = s.salon + ' · Coiffure';
+    const tel = (s.telephone || '').replace(/\s/g, '');
+    const iso = new Date().getDay() === 0 ? 7 : new Date().getDay();
+    let h = '<div class="hero' + (urlSure(s.photo) ? ' photo" style="background-image:url(\'' + esc(urlSure(s.photo)) + '\')' : '') + '">' +
+      (urlSure(s.logo) ? '<img class="logo" src="' + esc(urlSure(s.logo)) + '" alt="" />' : '') +
+      '<h1>' + esc(s.salon) + '</h1><div class="filet"></div>' +
+      (s.description ? '<p class="desc">' + esc(s.description) + '</p>' : '') +
+      (s.adresse ? '<p class="desc" style="margin-top:8px">📍 ' + esc(s.adresse) + '</p>' : '') +
+      '<div class="actions"><a class="btn or" href="#rdv">📅 Prendre rendez-vous</a>' +
+      (tel ? '<a class="btn clair" href="tel:' + esc(tel) + '">📞 Appeler</a>' : '') +
+      (s.adresse ? '<a class="btn clair" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.adresse) + '">🧭 Itinéraire</a>' : '') +
+      (s.instagram ? '<a class="btn clair" target="_blank" rel="noopener noreferrer" href="https://instagram.com/' + esc(s.instagram) + '">📸 Instagram</a>' : '') +
+      '</div></div>';
+
+    if (s.prestations.length) {
+      h += '<section><h2>Prestations</h2>' + s.prestations.map((p) =>
+        '<div class="presta"><div><b>' + esc(p.nom) + '</b><small>' + p.minutes + ' min</small></div><span class="prix">' + prixTexte(p.prix) + '</span></div>').join('') + '</section>';
+    }
+    if (s.galerie.length) {
+      h += '<section><h2>Nos réalisations</h2><div class="galerie">' + s.galerie.map((g, i) =>
+        '<img loading="lazy" src="' + esc(photo(g.chemin)) + '" alt="' + esc(g.legende || 'Réalisation') + '" data-i="' + i + '" />').join('') + '</div></section>';
+    }
+    if (s.equipe && s.equipe.length > 1) {
+      h += '<section><h2>L’équipe</h2><div class="equipe">' + s.equipe.map((n) => '<span class="membre"><i>' + esc(String(n).charAt(0).toUpperCase()) + '</i>' + esc(n) + '</span>').join('') + '</div></section>';
+    }
+    const hor = s.horaires || {};
+    if (Object.keys(hor).length) {
+      h += '<section><h2>Horaires</h2>' + JOURS.map((j, i) => {
+        const p = hor[String(i + 1)];
+        return '<div class="horaire' + (i + 1 === iso ? ' auj' : '') + '"><span>' + j + '</span><span' + (p ? '' : ' class="ferme"') + '>' + (p ? esc(p.debut) + ' – ' + esc(p.fin) : 'Fermé') + '</span></div>';
+      }).join('') + '</section>';
+    }
+
+    // Demande de rendez-vous (le salon rappelle ou confirme)
+    let jours = '';
+    for (let k = 0; k < 21; k++) {
+      const d = new Date(); d.setDate(d.getDate() + k);
+      const cle = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const ouvert = !Object.keys(hor).length || !!hor[String(d.getDay() === 0 ? 7 : d.getDay())];
+      if (!ouvert) continue;
+      jours += '<option value="' + cle + '"' + (form.jour === cle ? ' selected' : '') + '>' + (k === 0 ? 'Aujourd’hui' : k === 1 ? 'Demain' : JOURS[(d.getDay() + 6) % 7] + ' ' + d.getDate() + '/' + String(d.getMonth() + 1).padStart(2, '0')) + '</option>';
+    }
+    h += '<section id="rdv"><h2>Demander un rendez-vous</h2>' +
+      '<p style="color:#4D4659;margin:0 0 6px">Déjà client ? Utilise le lien de ta carte de fidélité pour réserver un créneau précis.</p>' +
+      '<label for="prenom">Ton prénom</label><input id="prenom" maxlength="40" autocomplete="given-name" />' +
+      '<label for="tel">Ton téléphone</label><input id="tel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" />' +
+      (s.prestations.length ? '<label for="presta">Prestation</label><select id="presta"><option value="">Je ne sais pas encore</option>' + s.prestations.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.nom) + ' · ' + prixTexte(p.prix) + '</option>').join('') + '</select>' : '') +
+      '<label for="jour">Quel jour ?</label><select id="jour">' + jours + '</select>' +
+      '<label>Quel moment ?</label><div class="chips">' + [['matin','Matin'],['apres_midi','Après-midi'],['soir','Fin de journée'],['peu_importe','Peu importe']].map((m) =>
+        '<button type="button" class="chip' + (form.moment === m[0] ? ' on' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join('') + '</div>' +
+      '<label for="mot">Un mot (facultatif)</label><textarea id="mot" maxlength="300" rows="2"></textarea>' +
+      '<button class="btn noir" id="envoyer" style="margin-top:16px">Envoyer ma demande</button><p id="msg"></p>' +
+      '<p style="color:#857D92;font-size:12px;margin-top:10px">Ton prénom et ton numéro servent uniquement au salon pour te recontacter.</p></section>';
+    if (urlSure(s.lien_avis)) h += '<section style="text-align:center"><h2 style="justify-content:center">Vous êtes venus ?</h2><a class="btn noir" target="_blank" rel="noopener noreferrer" href="' + esc(urlSure(s.lien_avis)) + '">⭐ Laisser un avis Google</a></section>';
+    h += '<footer>Site propulsé par KAPHY · <a href="/confidentialite.html">Confidentialité</a></footer>';
+    app.innerHTML = h;
+
+    app.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { form.moment = b.getAttribute('data-m'); app.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', x === b)); }; });
+    app.querySelectorAll('.galerie img').forEach((img) => {
+      img.onclick = () => {
+        const g = s.galerie[Number(img.getAttribute('data-i'))];
+        const z = document.createElement('div'); z.className = 'zoom';
+        z.innerHTML = '<img src="' + esc(photo(g.chemin)) + '" alt="" />' + (g.legende ? '<p>' + esc(g.legende) + '</p>' : '');
+        z.onclick = () => z.remove(); document.body.appendChild(z);
+      };
+    });
+    document.getElementById('envoyer').onclick = () => {
+      const msg = document.getElementById('msg');
+      const prenom = document.getElementById('prenom').value.trim();
+      const tel = document.getElementById('tel').value.trim();
+      const chiffres = tel.replace(/\D/g, '');
+      if (prenom.length < 2 || /[0-9<>]/.test(prenom)) { msg.className = 'err'; msg.textContent = 'Indique ton prénom.'; return; }
+      if (chiffres.length < 8 || chiffres.length > 15) { msg.className = 'err'; msg.textContent = 'Numéro de téléphone invalide.'; return; }
+      const b = document.getElementById('envoyer'); b.disabled = true; b.textContent = 'Envoi…';
+      const presta = document.getElementById('presta');
+      rpc('demande_site', { p_slug: slug, p_prenom: prenom, p_telephone: tel, p_prestation: presta && presta.value ? presta.value : null,
+        p_jour: document.getElementById('jour').value, p_moment: form.moment, p_message: document.getElementById('mot').value })
+        .then((r) => { document.getElementById('rdv').innerHTML = '<h2>Demande envoyée ✅</h2><p class="ok">' + esc(r.salon) + ' te recontacte très vite pour confirmer l’heure.</p>'; })
+        .catch((e) => { b.disabled = false; b.textContent = 'Envoyer ma demande'; msg.className = 'err'; msg.textContent = e.message; });
+    };
+  }
+
+  if (!slug) { app.innerHTML = '<p class="vide">Adresse de salon invalide.</p>'; return; }
+  rpc('site_salon', { p_slug: slug }).then((s) => {
+    if (!s) { app.innerHTML = '<p class="vide">Ce salon n’a pas (encore) de page publique.</p>'; return; }
+    afficher(s);
+  }).catch(() => { app.innerHTML = '<p class="vide">Impossible de charger la page. Vérifie ta connexion.</p>'; });
+})();
+</script>
+</body>
+</html>
