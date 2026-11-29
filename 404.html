@@ -1,15 +1,21 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KAPHY</title></head>
-<body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#4D4659">
-<p id="m">Chargement…</p>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>KAPHY</title></head>
+<body style="font-family:-apple-system,Roboto,sans-serif;text-align:center;padding:60px 20px;color:#4D4659">
+<p>Redirection vers <a id="lien" href="https://kaphy-app.github.io/">kaphy-app.github.io</a>…</p>
 <script>
-// GitHub Pages n'a pas de redirections : cette page renvoie les anciens liens vers la bonne page
+// KAPHY a déménagé : on garde le même chemin, les mêmes paramètres et, pour la carte, le lien enregistré sur ce téléphone
 (function () {
-  var p = location.pathname, m;
-  if ((m = p.match(/\/reserver\/([a-f0-9]{32,})/i))) return location.replace('/reserver.html?j=' + m[1]);
-  if ((m = p.match(/\/adresse\/([a-f0-9]{32,})/i))) return location.replace('/adresse.html?t=' + m[1]);
-  if ((m = p.match(/\/carte\/([a-f0-9]{32,})/i)))   return location.replace('/index.html?j=' + m[1]);
-  if ((m = p.match(/\/v\/([a-f0-9]{32,})/i)))       return location.replace('/index.html?v=' + m[1]);
-  document.getElementById('m').textContent = 'Page introuvable.';
+  var NOUVEAU = 'https://kaphy-app.github.io';
+  var p = location.pathname, q = location.search, m;
+  if ((m = p.match(/\/reserver\/([a-f0-9]{32,})/i))) { p = '/reserver.html'; q = '?j=' + m[1]; }
+  else if ((m = p.match(/\/adresse\/([a-f0-9]{32,})/i))) { p = '/adresse.html'; q = '?t=' + m[1]; }
+  else if ((m = p.match(/\/carte\/([a-f0-9]{32,})/i))) { p = '/index.html'; q = '?j=' + m[1]; }
+  else if ((m = p.match(/\/v\/([a-f0-9]{32,})/i))) { p = '/index.html'; q = '?v=' + m[1]; }
+  if ((p === '/' || p === '/index.html') && !q) {
+    try { var j = localStorage.getItem('kaphy-jeton'); if (j && /^[a-f0-9]{32,}$/i.test(j)) { p = '/index.html'; q = '?j=' + j; } } catch (_) {}
+  }
+  var url = NOUVEAU + p + q + location.hash;
+  document.getElementById('lien').href = url;
+  location.replace(url);
 })();
 </script></body></html>
